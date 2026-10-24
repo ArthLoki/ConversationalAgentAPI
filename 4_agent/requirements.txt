@@ -16,3 +16,9 @@ gdown>=5.1.0
 psutil>=5.9.0
 pytest>=8.0.0
 mss>=9.0.0
+
+# --- Auth & Third-Party APIs ---
+spotipy>=2.24.0
+google-auth-oauthlib>=1.2.0
+google-auth-httplib2>=0.2.0
+google-api-python-client>=2.100.0

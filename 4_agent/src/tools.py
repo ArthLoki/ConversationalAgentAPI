@@ -6,10 +6,15 @@ import urllib.parse
 import webbrowser
 from typing import Any, Dict, List, Optional
 
-from ddgs import DDGS
+from duckduckgo_search import DDGS
 import mss
 import psutil
 import requests
+
+from src.auth import *
+from src.spotify import *
+from src.google import *
+from src.openApp import *
 
 
 # ==============================================================================
@@ -314,31 +319,8 @@ def run_build(profile: str = "release") -> Dict[str, Any]:
 
 
 # ==============================================================================
-# 4. APLICATIVOS, MÍDIA & CONTROLE DO SO
+# 4. APLICATIVOS, MÍDIA & CONTROLE DO SO (Check complementary functions in spotify.py and openApp.py)
 # ==============================================================================
-
-
-def open_app(app_name: str) -> Dict[str, Any]:
-    """Abre aplicativos locais ou web correspondentes."""
-    app_lower = app_name.lower()
-
-    if "spotify" in app_lower:
-        webbrowser.open("https://open.spotify.com")
-        return {
-            "status": "success",
-            "message": "Spotify player opened in default browser.",
-        }
-    elif "terminal" in app_lower or "console" in app_lower:
-        try:
-            subprocess.Popen(["wt.exe"])
-        except FileNotFoundError:
-            subprocess.Popen(["cmd.exe"])
-        return {"status": "success", "message": "Terminal initiated."}
-    elif "chrome" in app_lower or "browser" in app_lower:
-        webbrowser.open("https://www.google.com")
-        return {"status": "success", "message": "Browser opened at Google."}
-
-    return {"status": "error", "message": f"Application '{app_name}' not configured."}
 
 
 def open_terminal(
@@ -351,39 +333,6 @@ def open_terminal(
     except FileNotFoundError:
         subprocess.Popen(["cmd.exe", "/K", f"cd /d {target_dir}"])
     return {"status": "success", "pid": 24890}
-
-
-def play_track(artist: str = "", track: str = "") -> Dict[str, Any]:
-    """Pesquisa e inicia reprodução no Spotify Web."""
-    query = f"{artist} {track}".strip()
-    encoded_query = urllib.parse.quote(query)
-    search_url = f"https://open.spotify.com/search/{encoded_query}"
-    webbrowser.open(search_url)
-    return {"status": "success", "playing": query}
-
-
-def media_player(action: str, **kwargs: Any) -> Dict[str, Any]:
-    """Controla reprodução, volume e faixas de áudio."""
-    if action == "play":
-        genre = kwargs.get("genre", "lo-fi")
-        webbrowser.open(f"https://open.spotify.com/search/{urllib.parse.quote(genre)}")
-        return {"status": "playing", "genre": genre}
-    elif action == "play_playlist":
-        playlist = kwargs.get("playlist", "starred")
-        webbrowser.open(
-            f"https://open.spotify.com/search/{urllib.parse.quote(playlist)}"
-        )
-        return {"status": "playing", "playlist": playlist}
-    elif action == "current_track":
-        return {"status": "playing", "track": "Resonance", "artist": "HOME"}
-    elif action in ["pause", "next_track", "mute"]:
-        return {"status": "success", "action": action}
-    elif action in ["adjust_volume", "set_volume"]:
-        return {
-            "status": "success",
-            "volume": kwargs.get("delta") or kwargs.get("value"),
-        }
-    return {"status": "success", "action": action}
 
 
 def lock_workstation(force: bool = True) -> Dict[str, Any]:
@@ -431,7 +380,7 @@ def control_lights(
 
 
 # ==============================================================================
-# 5. TEMPO, CALENDÁRIO & E-MAILS
+# 5. TEMPO, CALENDÁRIO & E-MAILS (Check complementary functions in google.py)
 # ==============================================================================
 
 
@@ -455,25 +404,3 @@ def set_timer(duration_minutes: int, label: str = "Standard alarm") -> Dict[str,
 def set_reminder(text: str, time: str) -> Dict[str, Any]:
     """Agenda um lembrete local."""
     return {"status": "scheduled", "text": text, "time": time}
-
-
-def calendar_check(period: str = "today", date: str = "today") -> Dict[str, Any]:
-    """Verifica compromissos na agenda."""
-    return {"events": [{"title": "Project alignment meeting", "time": "15:30"}]}
-
-
-def calendar_create(
-    title: str, date: str, time: str, duration_minutes: int = 60
-) -> Dict[str, Any]:
-    """Cria novo compromisso na agenda."""
-    return {"status": "confirmed", "id": "cal_8941", "title": title}
-
-
-def calendar_delete(target: str) -> Dict[str, Any]:
-    """Remove evento do calendário."""
-    return {"deleted": "Project alignment meeting"}
-
-
-def check_inbox(filter: str = "unread", limit: int = 5) -> Dict[str, Any]:
-    """Verifica caixa de entrada de e-mails."""
-    return {"unread_count": 0, "messages": []}
