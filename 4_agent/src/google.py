@@ -8,13 +8,15 @@ from src.auth import get_calendar_service, get_gmail_service
 """
 Google Calendar
 """
+
+
 def calendar_check(period: str = "today", date: str = "today") -> Dict[str, Any]:
     """Consulta compromissos reais no Google Calendar."""
     service = get_calendar_service()
     if not service:
         return {
             "status": "error",
-            "message": "Serviço do Google Calendar indisponível ou não autenticado."
+            "message": "Serviço do Google Calendar indisponível ou não autenticado.",
         }
 
     try:
@@ -22,7 +24,9 @@ def calendar_check(period: str = "today", date: str = "today") -> Dict[str, Any]
 
         # Determina o início e fim da consulta conforme o parâmetro
         if date.lower() in ["tomorrow", "amanhã", "amanha"]:
-            start_date = (now_utc + datetime.timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+            start_date = (now_utc + datetime.timedelta(days=1)).replace(
+                hour=0, minute=0, second=0, microsecond=0
+            )
             end_date = start_date + datetime.timedelta(days=1)
         elif period.lower() in ["week", "semana"]:
             start_date = now_utc
@@ -35,13 +39,17 @@ def calendar_check(period: str = "today", date: str = "today") -> Dict[str, Any]
         time_min = start_date.isoformat().replace("+00:00", "Z")
         time_max = end_date.isoformat().replace("+00:00", "Z")
 
-        events_result = service.events().list(
-            calendarId="primary",
-            timeMin=time_min,
-            timeMax=time_max,
-            singleEvents=True,
-            orderBy="startTime",
-        ).execute()
+        events_result = (
+            service.events()
+            .list(
+                calendarId="primary",
+                timeMin=time_min,
+                timeMax=time_max,
+                singleEvents=True,
+                orderBy="startTime",
+            )
+            .execute()
+        )
 
         items = events_result.get("items", [])
         events = [
@@ -53,11 +61,7 @@ def calendar_check(period: str = "today", date: str = "today") -> Dict[str, Any]
             }
             for item in items
         ]
-        return {
-            "status": "success",
-            "count": len(events),
-            "events": events
-        }
+        return {"status": "success", "count": len(events), "events": events}
     except Exception as e:
         return {"status": "error", "message": f"Erro ao consultar calendário: {str(e)}"}
 
@@ -70,7 +74,7 @@ def calendar_create(
     if not service:
         return {
             "status": "error",
-            "message": "Serviço do Google Calendar indisponível ou não autenticado."
+            "message": "Serviço do Google Calendar indisponível ou não autenticado.",
         }
 
     try:
@@ -116,10 +120,9 @@ def calendar_create(
             },
         }
 
-        created_event = service.events().insert(
-            calendarId="primary",
-            body=event_body
-        ).execute()
+        created_event = (
+            service.events().insert(calendarId="primary", body=event_body).execute()
+        )
 
         return {
             "status": "confirmed",
@@ -127,13 +130,13 @@ def calendar_create(
             "title": created_event.get("summary"),
             "start": created_event.get("start", {}).get("dateTime"),
             "end": created_event.get("end", {}).get("dateTime"),
-            "link": created_event.get("htmlLink")
+            "link": created_event.get("htmlLink"),
         }
 
     except Exception as e:
         return {
             "status": "error",
-            "message": f"Erro ao criar evento na agenda: {str(e)}"
+            "message": f"Erro ao criar evento na agenda: {str(e)}",
         }
 
 
@@ -143,7 +146,7 @@ def calendar_delete(target: str) -> Dict[str, Any]:
     if not service:
         return {
             "status": "error",
-            "message": "Serviço do Google Calendar indisponível ou não autenticado."
+            "message": "Serviço do Google Calendar indisponível ou não autenticado.",
         }
 
     try:
@@ -161,32 +164,45 @@ def calendar_delete(target: str) -> Dict[str, Any]:
 
         # 2. Se não encontrou por ID, busca por texto no título
         if not event_id:
-            now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
-            search_results = service.events().list(
-                calendarId="primary",
-                q=target,
-                timeMin=now_iso,
-                maxResults=10,
-                singleEvents=True,
-                orderBy="startTime"
-            ).execute()
+            now_iso = (
+                datetime.datetime.now(datetime.timezone.utc)
+                .isoformat()
+                .replace("+00:00", "Z")
+            )
+            search_results = (
+                service.events()
+                .list(
+                    calendarId="primary",
+                    q=target,
+                    timeMin=now_iso,
+                    maxResults=10,
+                    singleEvents=True,
+                    orderBy="startTime",
+                )
+                .execute()
+            )
 
             items = search_results.get("items", [])
             if not items:
                 # Busca abrangente sem limite de horário de início
-                search_results = service.events().list(
-                    calendarId="primary",
-                    q=target,
-                    maxResults=10,
-                    singleEvents=True
-                ).execute()
+                search_results = (
+                    service.events()
+                    .list(
+                        calendarId="primary", q=target, maxResults=10, singleEvents=True
+                    )
+                    .execute()
+                )
                 items = search_results.get("items", [])
 
             if items:
                 # Prioriza correspondência que contenha o texto no título
                 matched_item = next(
-                    (it for it in items if target.lower() in it.get("summary", "").lower()),
-                    items[0]
+                    (
+                        it
+                        for it in items
+                        if target.lower() in it.get("summary", "").lower()
+                    ),
+                    items[0],
                 )
                 event_id = matched_item["id"]
                 event_title = matched_item.get("summary", target)
@@ -194,34 +210,29 @@ def calendar_delete(target: str) -> Dict[str, Any]:
         if not event_id:
             return {
                 "status": "not_found",
-                "message": f"Nenhum compromisso correspondente a '{target}' foi encontrado."
+                "message": f"Nenhum compromisso correspondente a '{target}' foi encontrado.",
             }
 
         service.events().delete(calendarId="primary", eventId=event_id).execute()
 
-        return {
-            "status": "deleted",
-            "id": event_id,
-            "title": event_title
-        }
+        return {"status": "deleted", "id": event_id, "title": event_title}
 
     except Exception as e:
-        return {
-            "status": "error",
-            "message": f"Erro ao deletar compromisso: {str(e)}"
-        }
+        return {"status": "error", "message": f"Erro ao deletar compromisso: {str(e)}"}
 
 
 """
 Google Gmail
 """
+
+
 def check_inbox(filter: str = "unread", limit: int = 5) -> Dict[str, Any]:
     """Verifica caixa de entrada de e-mails via Gmail API."""
     gm = get_gmail_service()
     if not gm:
         return {
             "status": "error",
-            "message": "Serviço do Gmail não autenticado ou indisponível."
+            "message": "Serviço do Gmail não autenticado ou indisponível.",
         }
 
     query = "label:INBOX"
@@ -233,47 +244,55 @@ def check_inbox(filter: str = "unread", limit: int = 5) -> Dict[str, Any]:
         query += f" {filter}"
 
     try:
-        results = gm.users().messages().list(
-            userId="me",
-            q=query,
-            maxResults=max(1, min(limit, 20))
-        ).execute()
+        results = (
+            gm.users()
+            .messages()
+            .list(userId="me", q=query, maxResults=max(1, min(limit, 20)))
+            .execute()
+        )
 
         messages_meta = results.get("messages", [])
         total_estimate = results.get("resultSizeEstimate", len(messages_meta))
 
         messages = []
         for msg in messages_meta:
-            msg_data = gm.users().messages().get(
-                userId="me",
-                id=msg["id"],
-                format="metadata",
-                metadataHeaders=["From", "Subject", "Date"]
-            ).execute()
+            msg_data = (
+                gm.users()
+                .messages()
+                .get(
+                    userId="me",
+                    id=msg["id"],
+                    format="metadata",
+                    metadataHeaders=["From", "Subject", "Date"],
+                )
+                .execute()
+            )
 
             headers = {
                 h["name"].lower(): h["value"]
                 for h in msg_data.get("payload", {}).get("headers", [])
             }
 
-            messages.append({
-                "id": msg["id"],
-                "thread_id": msg_data.get("threadId"),
-                "from": headers.get("from", "Desconhecido"),
-                "subject": headers.get("subject", "(Sem assunto)"),
-                "date": headers.get("date", ""),
-                "snippet": msg_data.get("snippet", "")
-            })
+            messages.append(
+                {
+                    "id": msg["id"],
+                    "thread_id": msg_data.get("threadId"),
+                    "from": headers.get("from", "Desconhecido"),
+                    "subject": headers.get("subject", "(Sem assunto)"),
+                    "date": headers.get("date", ""),
+                    "snippet": msg_data.get("snippet", ""),
+                }
+            )
 
         return {
             "status": "success",
             "unread_count": total_estimate if "unread" in query else len(messages),
             "retrieved_count": len(messages),
-            "messages": messages
+            "messages": messages,
         }
 
     except Exception as e:
         return {
             "status": "error",
-            "message": f"Erro ao acessar caixa de entrada: {str(e)}"
+            "message": f"Erro ao acessar caixa de entrada: {str(e)}",
         }

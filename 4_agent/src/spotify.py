@@ -11,6 +11,8 @@ from src.auth import get_spotify_client
 """
 Action Nominal Functions
 """
+
+
 def launch_spotify_app() -> Dict[str, Any]:
     """Inicia o aplicativo desktop do Spotify no Windows."""
     try:
@@ -19,27 +21,30 @@ def launch_spotify_app() -> Dict[str, Any]:
         return {
             "status": "success",
             "action": "launch_spotify_app",
-            "message": "Spotify application launch command sent successfully."
+            "message": "Spotify application launch command sent successfully.",
         }
     except Exception:
         # 2. Fallback buscando diretamente o binário na pasta do usuário
         local_app_data = os.environ.get("APPDATA", "")
         spotify_path = os.path.join(local_app_data, "Spotify", "Spotify.exe")
-        
+
         if os.path.exists(spotify_path):
             try:
                 subprocess.Popen([spotify_path])
                 return {
                     "status": "success",
                     "action": "launch_spotify_app",
-                    "message": "Spotify executable launched from local storage."
+                    "message": "Spotify executable launched from local storage.",
                 }
             except Exception as e:
-                return {"status": "error", "message": f"Failed to execute Spotify: {str(e)}"}
+                return {
+                    "status": "error",
+                    "message": f"Failed to execute Spotify: {str(e)}",
+                }
 
         return {
             "status": "error",
-            "message": "Unable to launch Spotify automatically. App may not be installed."
+            "message": "Unable to launch Spotify automatically. App may not be installed.",
         }
 
 
@@ -58,7 +63,7 @@ def start_spotify_session(sp, device_id: Optional[str] = None) -> Dict[str, Any]
         if not device_id:
             return {
                 "status": "idle",
-                "message": "Spotify inicializado, mas nenhum dispositivo ativo foi detectado ainda."
+                "message": "Spotify inicializado, mas nenhum dispositivo ativo foi detectado ainda.",
             }
 
         # Transfere o playback para o dispositivo ativo garantindo force_play=False
@@ -66,13 +71,15 @@ def start_spotify_session(sp, device_id: Optional[str] = None) -> Dict[str, Any]
 
         # Obtém o nome do dispositivo conectado para confirmação
         devices = sp.devices().get("devices", [])
-        device_name = next((d["name"] for d in devices if d["id"] == device_id), "Desktop")
+        device_name = next(
+            (d["name"] for d in devices if d["id"] == device_id), "Desktop"
+        )
 
         return {
             "status": "success",
             "action": "session_initialized",
             "device": device_name,
-            "message": f"Sessão do Spotify pronta no dispositivo '{device_name}' (em espera)."
+            "message": f"Sessão do Spotify pronta no dispositivo '{device_name}' (em espera).",
         }
 
     except Exception as e:
@@ -92,9 +99,16 @@ def play_track_openbrowser(artist: str = "", track: str = "") -> Dict[str, Any]:
     return {"status": "success", "playing": query}
 
 
-def play_track(sp, device_id: str, **kwargs) -> Dict[str, Any]:
+def play_track(
+    sp, device_id: str, data: Optional[Dict[str, Any]] = None, **kwargs
+) -> Dict[str, Any]:
     """Inicia ou retoma a reprodução de uma faixa ou artista."""
     try:
+        if isinstance(data, dict):
+            kwargs.update(data)
+        elif isinstance(data, str) and "query" not in kwargs:
+            kwargs["query"] = data
+
         # Extrai de qualquer formato que o modelo mandar
         query = kwargs.get("query")
         track = kwargs.get("track") or kwargs.get("track_name")
@@ -106,18 +120,24 @@ def play_track(sp, device_id: str, **kwargs) -> Dict[str, Any]:
             parts.append(str(track))
         if artist:
             parts.append(str(artist))
-        
+
         if parts:
             query = " ".join(parts)
         elif not query:
-            # Se absolutamente nada veio, tenta retomar o player atual
+            # Verifica se já há uma faixa tocando antes de tentar dar resume
+            current = sp.current_playback()
+            if current and current.get("is_playing"):
+                return {
+                    "status": "error",
+                    "message": "Já existe uma música tocando. Especifique o nome da música ou artista em 'query' para trocar.",
+                }
             sp.start_playback(device_id=device_id)
             return {"status": "playing", "action": "resumed"}
 
         # Executa a busca real no Spotify com a query montada
         results = sp.search(q=query, type="track", limit=1)
         tracks = results.get("tracks", {}).get("items", [])
-        
+
         if tracks:
             track_item = tracks[0]
             sp.start_playback(device_id=device_id, uris=[track_item["uri"]])
@@ -126,8 +146,11 @@ def play_track(sp, device_id: str, **kwargs) -> Dict[str, Any]:
                 "track": track_item["name"],
                 "artist": track_item["artists"][0]["name"],
             }
-        
-        return {"status": "not_found", "message": f"Nenhuma faixa encontrada para '{query}'."}
+
+        return {
+            "status": "not_found",
+            "message": f"Nenhuma faixa encontrada para '{query}'.",
+        }
 
     except Exception as e:
         return {"status": "error", "message": str(e)}
@@ -145,7 +168,7 @@ def play_playlist(sp, device_id, playlist=None, query=None):
 
         return {
             "status": "not_found",
-            "message": f"Playlist '{target_playlist}' não foi encontrada."
+            "message": f"Playlist '{target_playlist}' não foi encontrada.",
         }
     except Exception as e:
         return {"status": "error", "message": str(e)}
@@ -185,7 +208,11 @@ def get_current_track(sp):
         if current and current.get("item"):
             item = current["item"]
             artists_list = item.get("artists") or []
-            artist_names = ", ".join([a["name"] for a in artists_list]) if artists_list else "Unknown Artist"
+            artist_names = (
+                ", ".join([a["name"] for a in artists_list])
+                if artists_list
+                else "Unknown Artist"
+            )
             return {
                 "status": "playing" if current.get("is_playing") else "paused",
                 "track": item.get("name", "Unknown Track"),
@@ -228,7 +255,10 @@ def get_queue(sp, device_id: Optional[str] = None) -> Dict[str, Any]:
     try:
         queue_data = sp.queue()
         if not queue_data:
-            return {"status": "idle", "message": "Fila do Spotify está vazia no momento."}
+            return {
+                "status": "idle",
+                "message": "Fila do Spotify está vazia no momento.",
+            }
 
         current = queue_data.get("currently_playing")
         current_track = "Nenhuma"
@@ -250,7 +280,9 @@ def get_queue(sp, device_id: Optional[str] = None) -> Dict[str, Any]:
         return {"status": "error", "message": str(e)}
 
 
-def include_track_queue(sp, device_id: str, query: Optional[str] = None, **kwargs: Any) -> Dict[str, Any]:
+def include_track_queue(
+    sp, device_id: str, query: Optional[str] = None, **kwargs: Any
+) -> Dict[str, Any]:
     """Localiza uma faixa e a insere ao final da fila de reprodução ativa."""
     track = kwargs.get("track") or kwargs.get("song")
     artist = kwargs.get("artist")
@@ -268,7 +300,7 @@ def include_track_queue(sp, device_id: str, query: Optional[str] = None, **kwarg
     if not search_query:
         return {
             "status": "error",
-            "message": "Informe o nome da faixa ou artista para adicionar à fila."
+            "message": "Informe o nome da faixa ou artista para adicionar à fila.",
         }
 
     try:
@@ -278,7 +310,7 @@ def include_track_queue(sp, device_id: str, query: Optional[str] = None, **kwarg
         if not tracks:
             return {
                 "status": "not_found",
-                "message": f"Faixa '{search_query}' não foi localizada no Spotify."
+                "message": f"Faixa '{search_query}' não foi localizada no Spotify.",
             }
 
         track_item = tracks[0]
@@ -323,6 +355,7 @@ Auxiliary Functions
 
 #     return None
 
+
 def _ensure_active_spotify_device(sp, max_retries: int = 3) -> Optional[str]:
     """Localiza o player ativo, transfere o playback ou aguarda o app acordar."""
     for _ in range(max_retries):
@@ -341,7 +374,7 @@ def _ensure_active_spotify_device(sp, max_retries: int = 3) -> Optional[str]:
 
             # 2. Se houver dispositivos, mas nenhum ativo, seleciona o primeiro
             target_id = device_list[0]["id"]
-            
+
             # force_play=False registra o player como ativo sem forçar o play imediato
             # (evita erro de restrição caso o Spotify não tenha nenhuma faixa engatilhada)
             try:
@@ -363,9 +396,27 @@ def _ensure_active_spotify_device(sp, max_retries: int = 3) -> Optional[str]:
 """
 Main Function
 """
+
+
 def media_player(action: str = "play", **kwargs: Any) -> Dict[str, Any]:
     """Controla reprodução com busca de faixa, artista ou playlist no Spotify."""
     sp = get_spotify_client()
+
+    if not action:
+        if any(
+            k in kwargs
+            for k in ("volume_percentage", "volume", "value", "level", "delta", "mute")
+        ):
+            action = "set_volume"
+        elif any(k in kwargs for k in ("query", "track", "song", "artist", "playlist")):
+            action = "play"
+        else:
+            return {
+                "status": "error",
+                "message": "Parâmetro 'action' ausente. Especifique 'pause', 'resume', 'next_track', 'mute' ou 'play'.",
+            }
+
+    action = str(action or "play").lower().strip()
 
     track = kwargs.get("track") or kwargs.get("song")
     artist = kwargs.get("artist")
@@ -387,7 +438,7 @@ def media_player(action: str = "play", **kwargs: Any) -> Dict[str, Any]:
             if not device_id:
                 return {
                     "status": "idle",
-                    "message": "Nenhum dispositivo Spotify ativo encontrado. Abra o Spotify no Windows."
+                    "message": "Nenhum dispositivo Spotify ativo encontrado. Abra o Spotify no Windows.",
                 }
 
             # Ações de abrir app
@@ -397,7 +448,14 @@ def media_player(action: str = "play", **kwargs: Any) -> Dict[str, Any]:
             elif action in ["start_session", "start_spotify_session", "init_session"]:
                 return start_spotify_session(sp, device_id)
             # Ações de tocar/retomar
-            elif action in ["play", "resume", "play_track", "resume_track"]:
+            elif action in [
+                "play",
+                "resume",
+                "play_track",
+                "resume_track",
+                "query",
+                "search",
+            ]:
                 return play_track(sp, device_id, query)
             # Ação de tocar playlist
             elif action == "play_playlist":
@@ -413,13 +471,22 @@ def media_player(action: str = "play", **kwargs: Any) -> Dict[str, Any]:
                 return previous_track(sp, device_id)
             # Ação de verificar atual
             elif action in [
-                "current_track", "get_current_track", "get_current_track_info", 
-                "current_song", "get_current_song", "get_current_song_info"
+                "current_track",
+                "get_current_track",
+                "get_current_track_info",
+                "current_song",
+                "get_current_song",
+                "get_current_song_info",
             ]:
                 return get_current_track(sp)
             # Ação de ajustar volume
             elif action in [
-                "adjust_volume", "set_volume", "turn up", "turn down", "lower", "upper"
+                "adjust_volume",
+                "set_volume",
+                "turn up",
+                "turn down",
+                "lower",
+                "upper",
             ]:
                 return set_volume(sp, device_id, **kwargs)
             # Ação de mutar
@@ -431,6 +498,11 @@ def media_player(action: str = "play", **kwargs: Any) -> Dict[str, Any]:
             # Ação de adicionar à fila
             elif action in ["add_track_queue", "include_track_queue"]:
                 return include_track_queue(sp, device_id, query=query, **kwargs)
+            else:
+                return {
+                    "status": "error",
+                    "message": f"Ação de mídia não reconhecida: '{action}'.",
+                }
 
         except Exception as e:
             return {"status": "error", "message": str(e)}
@@ -438,5 +510,5 @@ def media_player(action: str = "play", **kwargs: Any) -> Dict[str, Any]:
     return {
         "status": "idle",
         "action": action,
-        "message": "Spotify client unavailable or not authenticated."
+        "message": "Spotify client unavailable or not authenticated.",
     }

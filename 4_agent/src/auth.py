@@ -24,7 +24,9 @@ GOOGLE_SCOPES = [
     "https://www.googleapis.com/auth/gmail.send",
 ]
 
-SPOTIFY_SCOPES = "user-modify-playback-state user-read-playback-state user-read-currently-playing"
+SPOTIFY_SCOPES = (
+    "user-modify-playback-state user-read-playback-state user-read-currently-playing"
+)
 
 
 def get_spotify_client() -> spotipy.Spotify | None:
@@ -63,12 +65,14 @@ def get_google_credentials() -> Credentials | None:
             flow = InstalledAppFlow.from_client_secrets_file(
                 str(CLIENT_SECRET_FILE),
                 GOOGLE_SCOPES,
-                redirect_uri="urn:ietf:wg:oauth:2.0:oob"
+                redirect_uri="urn:ietf:wg:oauth:2.0:oob",
             )
             auth_url, _ = flow.authorization_url(prompt="consent")
             print(f"\nAcesse o link abaixo no navegador para autorizar:")
             print(f"{auth_url}\n")
-            code = input("Cole o código de autorização gerado pelo Google aqui: ").strip()
+            code = input(
+                "Cole o código de autorização gerado pelo Google aqui: "
+            ).strip()
             flow.fetch_token(code=code)
             creds = flow.credentials
             with open(TOKEN_FILE, "w") as token:

@@ -34,10 +34,13 @@ def open_app(app_name: str) -> Dict[str, Any]:
             elif "notepad" in name:
                 cmd = 'powershell.exe -NoProfile -Command "Start-Process notepad"'
             else:
-                cmd = f'powershell.exe -NoProfile -Command "Start-Process \'{name}\'"'
+                cmd = f"powershell.exe -NoProfile -Command \"Start-Process '{name}'\""
 
             subprocess.Popen(cmd, shell=True)
-            return {"status": "success", "message": f"App '{name}' disparado via PowerShell do host Windows."}
+            return {
+                "status": "success",
+                "message": f"App '{name}' disparado via PowerShell do host Windows.",
+            }
 
         # ==============================================================
         # 2. AMBIENTE WINDOWS PURO (PowerShell / CMD nativo)
@@ -51,7 +54,7 @@ def open_app(app_name: str) -> Dict[str, Any]:
             # elif "chrome" in name:
             #     subprocess.Popen('cmd.exe /c start chrome', shell=True)
             # else:
-            subprocess.Popen(f'cmd.exe /c start {name}', shell=True)
+            subprocess.Popen(f"cmd.exe /c start {name}", shell=True)
 
             return {"status": "success", "message": f"App '{name}' aberto no Windows."}
 

@@ -16,6 +16,6 @@ model_gguf
 *venv*/
 
 # Secrets
-.spotify_cache
+*spotify_cache
 token.json
 google-credentials.json
